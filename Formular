@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hot Rod Riderz - Fahrerformular</title>
+    <!-- Importiert Tailwind CSS für das Styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Importiert Firebase-Bibliotheken -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getFirestore, collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+
+        // Firebase-Konfiguration
+        const firebaseConfig = JSON.parse(typeof __firebase_config !== 'undefined' ? __firebase_config : '{}');
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+
+        let db, auth;
+        let isAuthReady = false;
+
+        try {
+            const app = initializeApp(firebaseConfig);
+            db = getFirestore(app);
+            auth = getAuth(app);
+            
+            // Anonym anmelden, um Schreibrechte für die öffentliche Sammlung zu haben
+            onAuthStateChanged(auth, async (user) => {
+                if (!user) {
+                    try {
+                        await signInAnonymously(auth);
+                        console.log("Anonym angemeldet.");
+                    } catch (error) {
+                        console.error("Fehler bei der anonymen Anmeldung:", error);
+                    }
+                }
+                isAuthReady = true;
+            });
+
+        } catch (e) {
+            console.error("Firebase-Initialisierung fehlgeschlagen:", e);
+            document.getElementById('message-box').innerText = "Fehler bei der Verbindung zur Datenbank. Bitte versuchen Sie es später erneut.";
+            document.getElementById('message-box').classList.remove('hidden');
+        }
+
+        // Event-Listener für das Absenden des Formulars
+        document.addEventListener('DOMContentLoaded', () => {
+            const driverForm = document.getElementById('driverForm');
+            const submitButton = document.getElementById('submitButton');
+            const messageBox = document.getElementById('message-box');
+
+            if (driverForm) {
+                driverForm.addEventListener('submit', async (e) => {
+                    e.preventDefault(); // Verhindert das Neuladen der Seite
+                    
+                    if (!isAuthReady) {
+                        messageBox.innerText = "Verbindung wird hergestellt, bitte warten Sie einen Moment...";
+                        messageBox.classList.remove('hidden', 'bg-green-100', 'text-green-700');
+                        messageBox.classList.add('bg-yellow-100', 'text-yellow-700');
+                        return;
+                    }
+
+                    // Ladezustand anzeigen
+                    submitButton.disabled = true;
+                    submitButton.innerText = "Wird gesendet...";
+
+                    try {
+                        // Daten aus dem Formular sammeln
+                        const formData = {
+                            fullName: document.getElementById('fullName').value,
+                            dateOfBirth: document.getElementById('dateOfBirth').value,
+                            address: document.getElementById('address').value,
+                            phone: document.getElementById('phone').value,
+                            email: document.getElementById('email').value,
+                            licenseCountry: document.getElementById('licenseCountry').value,
+                            licenseNumber: document.getElementById('licenseNumber').value,
+                            licenseCategory: document.getElementById('licenseCategory').value,
+                            licenseIssueDate: document.getElementById('licenseIssueDate').value,
+                            licenseExpiryDate: document.getElementById('licenseExpiryDate').value,
+                            licenseLatin: document.getElementById('licenseLatin').checked,
+                            licenseIdp: document.getElementById('licenseIdp').checked,
+                            healthConfirm: document.getElementById('healthConfirm').checked,
+                            termsConfirm: document.getElementById('termsConfirm').checked,
+                            submissionTimestamp: serverTimestamp() // Zeitstempel hinzufügen
+                        };
+
+                        // Überprüfen, ob die wichtigen Checkboxen aktiviert sind
+                        if (!formData.healthConfirm || !formData.termsConfirm) {
+                            throw new Error("Bitte bestätigen Sie die Gesundheits- und Teilnahmebedingungen.");
+                        }
+
+                        // Daten in Firestore speichern (in einer öffentlichen Sammlung)
+                        const collectionPath = `artifacts/${appId}/public/data/driver_submissions`;
+                        const docRef = await addDoc(collection(db, collectionPath), formData);
+
+                        console.log("Dokument geschrieben mit ID: ", docRef.id);
+
+                        // Erfolgsmeldung anzeigen
+                        driverForm.reset(); // Formular zurücksetzen
+                        messageBox.innerText = "Vielen Dank! Ihre Registrierung war erfolgreich.";
+                        messageBox.classList.remove('hidden', 'bg-red-100', 'text-red-700');
+                        messageBox.classList.add('bg-green-100', 'text-green-700');
+                        window.scrollTo(0, 0); // Nach oben scrollen
+
+                    } catch (error) {
+                        console.error("Fehler beim Speichern der Daten: ", error);
+                        messageBox.innerText = `Fehler: ${error.message || 'Bitte versuchen Sie es erneut.'}`;
+                        messageBox.classList.remove('hidden', 'bg-green-100', 'text-green-700');
+                        messageBox.classList.add('bg-red-100', 'text-red-700');
+                    } finally {
+                        // Ladezustand beenden
+                        submitButton.disabled = false;
+                        submitButton.innerText = "Formular absenden";
+                    }
+                });
+            }
+        });
+    </script>
+</head>
+<body class="bg-gray-100 font-sans leading-normal tracking-normal">
+
+    <div class="container mx-auto max-w-3xl p-4 sm:p-8">
+        
+        <!-- Header -->
+        <div class="text-center mb-8">
+            <!-- NEU: Logo-Platzhalter -->
+            <!-- Ersetzen Sie 'src' mit dem Link zu Ihrem Logo -->
+            <img src="https://placehold.co/300x100/1a202c/ffffff?text=HOT+ROD+RIDERZ" 
+                 alt="Hot Rod Riderz Logo" 
+                 class="mx-auto mb-6 rounded-md shadow-md"
+                 onerror="this.src='https://placehold.co/300x100?text=Logo+fehlt'">
+            
+            <h1 class="text-4xl font-bold text-gray-800">HOT ROD RIDERZ</h1>
+            <p class="text-xl text-gray-600">CRUISE DIFFERENT!</p>
+            <h2 class="text-2xl font-semibold text-gray-700 mt-4">Driver Participation Form / Förarregistrering</h2>
+        </div>
+
+        <!-- Nachrichten-Box (für Erfolg oder Fehler) -->
+        <div id="message-box" class="hidden p-4 rounded-md mb-6 text-center"></div>
+
+        <!-- Formular -->
+        <form id="driverForm" class="bg-white p-6 sm:p-8 rounded-lg shadow-xl space-y-6">
+
+            <!-- Sektion 1: Teilnehmerinformationen -->
+            <fieldset class="space-y-4">
+                <legend class="text-xl font-semibold text-gray-900 border-b border-gray-200 pb-2 mb-4">Participant Information / Deltagarinformation</legend>
+                
+                <div>
+                    <label for="fullName" class="block text-sm font-medium text-gray-700">Full Name / Fullständigt namn:</label>
+                    <input type="text" id="fullName" name="fullName" required class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500">
+                </div>
+                
+                <div>
+                    <label for="dateOfBirth" class="block text-sm font-medium text-gray-700">Date of Birth / Födelsedatum:</label>
+                    <input type="date" id="dateOfBirth" name="dateOfBirth" required class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500">
+                </div>
+
+                <div>
+                    <label for="address" class="block text-sm font-medium text-gray-700">Address / Adress:</label>
+                    <input type="text" id="address" name="address" required class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500">
+                </div>
+
+                <div>
+                    <label for="phone" class="block text-sm font-medium text-gray-700">Phone Number / Telefonnummer:</label>
+                    <input type="tel" id="phone" name="phone" required class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500">
+                </div>
+
+                <div>
+                    <label for="email" class="block text-sm font-medium text-gray-700">Email:</label>
+                    <input type="email" id="email" name="email" required class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500">
+                </div>
+            </fieldset>
+
+            <!-- Sektion 2: Führerscheininformationen -->
+            <fieldset class="space-y-4">
+                <legend class="text-xl font-semibold text-gray-900 border-b border-gray-200 pb-2 mb-4">Driver's License Information / Körkortsinformation</legend>
+                
+                <div>
+                    <label for="licenseCountry" class="block text-sm font-medium text-gray-700">Issuing Country / Utfärdandeland:</label>
+                    <input type="text" id="licenseCountry" name="licenseCountry" required class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500">
+                </div>
+                
+                <div>
+                    <label for="licenseNumber" class="block text-sm font-medium text-gray-700">License Number / Körkortsnummer:</label>
+                    <input type="text" id="licenseNumber" name="licenseNumber" required class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500">
+                </div>
+
+                <div>
+                    <label for="licenseCategory" class="block text-sm font-medium text-gray-700">License Category / Körkortskategori:</label>
+                    <input type="text" id="licenseCategory" name="licenseCategory" required class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500">
+                </div>
+
+                <div>
+                    <label for="licenseIssueDate" class="block text-sm font-medium text-gray-700">Date of Issue / Utfärdat datum:</label>
+                    <input type="date" id="licenseIssueDate" name="licenseIssueDate" required class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500">
+                </div>
+
+                <div>
+                    <label for="licenseExpiryDate" class="block text-sm font-medium text-gray-700">Expiration Date / Giltigt till:</label>
+                    <input type="date" id="licenseExpiryDate" name="licenseExpiryDate" required class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500">
+                </div>
+
+                <div class="relative flex items-start">
+                    <div class="flex items-center h-5">
+                        <input id="licenseLatin" name="licenseLatin" type="checkbox" class="h-4 w-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500">
+                    </div>
+                    <div class="ml-3 text-sm">
+                        <label for="licenseLatin" class="font-medium text-gray-700">My license is written in Latin letters / Mitt körkort är skrivet med latinska bokstäver</label>
+                    </div>
+                </div>
+
+                <div class="relative flex items-start">
+                    <div class="flex items-center h-5">
+                        <input id="licenseIdp" name="licenseIdp" type="checkbox" class="h-4 w-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500">
+                    </div>
+                    <div class="ml-3 text-sm">
+                        <label for="licenseIdp" class="font-medium text-gray-700">I hold an International Driving Permit (IDP) / Jag har ett internationellt körkort (IDP)</label>
+                    </div>
+                </div>
+            </fieldset>
+            
+            <!-- Sektion 3: Gesundheit & Haftung -->
+            <fieldset class="space-y-4">
+                <legend class="text-xl font-semibold text-gray-900 border-b border-gray-200 pb-2 mb-4">Health & Liability / Hälsa och Ansvar</legend>
+
+                <div class="relative flex items-start">
+                    <div class="flex items-center h-5">
+                        <input id="healthConfirm" name="healthConfirm" type="checkbox" required class="h-4 w-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500">
+                    </div>
+                    <div class="ml-3 text-sm">
+                        <label for="healthConfirm" class="font-medium text-gray-700">I confirm that I am in good health and not under the influence of alcohol, drugs, or medication that could affect my driving ability.</label>
+                        <p class="text-gray-600">Jag bekräftar att jag är vid god hälsa och inte är påverkad av alkohol, droger eller medicin som kan påverka min körförmåga.</p>
+                    </div>
+                </div>
+
+                <div class="bg-gray-50 p-4 rounded-md border border-gray-200">
+                    <h4 class="font-semibold text-gray-800">Liability & Responsibility / Ansvar och skyldighet</h4>
+                    <p class="text-sm text-gray-600 mt-2">
+                        By signing this document, I agree to follow all safety instructions and local traffic regulations. I drive at my own risk and understand that the organizer is not responsible for personal injuries or damages caused by my negligence.
+                        <br><br>
+                        Genom att underteckna detta dokument samtycker jag till att följa alla säkerhetsinstruktioner och lokala trafikregler. Jag kör på egen risk och förstår att arrangören inte ansvarar för personskador eller skador som orsakats av min oaktsamhet.
+                    </p>
+                </div>
+
+                <div class="relative flex items-start">
+                    <div class="flex items-center h-5">
+                        <input id="termsConfirm" name="termsConfirm" type="checkbox" required class="h-4 w-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500">
+                    </div>
+                    <div class="ml-3 text-sm">
+                        <label for="termsConfirm" class="font-medium text-gray-700">I have read and understood the driver requirements and terms of participation.</label>
+                        <p class="text-gray-600">Jag har läst och förstått förarkraven och deltagarvillkoren.</p>
+                    </div>
+                </div>
+            </fieldset>
+            
+            <!-- Absenden Button -->
+            <div class="pt-4 border-t border-gray-200">
+                <button id="submitButton" type="submit" class="w-full flex justify-center py-3 px-4 border border-transparent rounded-md shadow-sm text-lg font-medium text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 transition duration-150 ease-in-out">
+                    Formular absenden
+                </button>
+            </div>
+        </form>
+
+        <!-- Footer -->
+        <footer class="text-center mt-8 text-gray-500 text-sm">
+            <p>Hot Rod Riderz Gothenburg | Scharrenberg & Magnusson AB</p>
+            <p>hotrodriderz.com | info@hotrodriderz.com | +46 070 696 5301</p>
+        </footer>
+    </div>
+
+</body>
+</html>
+
